@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env*
+!.env.example
+!.env.review.example
+.idea/
+.vscode/
+.netlify/
+*.log
+*.tsbuildinfo
+test-results/
+playwright-report/
+coverage/
+.DS_Store
+Thumbs.db
+*.zip
