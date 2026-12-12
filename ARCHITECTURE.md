@@ -2,7 +2,7 @@
 
 ## Request path
 
-Netlify serves a static React and TypeScript app. Supabase Auth exchanges a reviewer email and password for a session. The browser uses the public project key and the user's JWT to call PostgREST via `@supabase/supabase-js`. PostgreSQL is the source of truth. This keeps deployment to one static site and the existing Supabase project. No admin key or database password enters the build.
+Netlify serves a static React and TypeScript app. Supabase Auth exchanges an email and password for a session. The browser uses the publishable key and the user's JWT to call PostgREST via `@supabase/supabase-js`. PostgreSQL stores documents and sharing permissions. No admin key or database password enters the build.
 
 - `src/main.tsx` listens for Auth changes. Session storage holds Auth state with a tab-specific storage key. Document data stays in React/TipTap memory until saved to Postgres.
 - `Workspace.tsx` fetches only list metadata. Search is debounced and older responses are ignored. Each page requests 21 rows to display 20 and detect another page. Opening a document loads fresh content.
@@ -42,6 +42,6 @@ The app filters each update by ID and expected revision. Zero rows can mean anot
 
 TXT becomes paragraphs. A limited markdown-it tokenizer converts supported blocks and emphasis directly to TipTap JSON. No HTML renderer, raw file storage, remote image loading or arbitrary link marks are involved. The client checks UTF-8, type, size, line count, empty and binary content before creation. The database independently validates the resulting document. Production headers restrict scripts to the site and connections to the site and Supabase.
 
-The assessment assumes a small invited team. Auth throttling, limited membership, bounded lists and payload validation reduce accidental abuse. There is no custom per-user write throttle, request gateway or document-count quota. SQL size checks run after parsing. For wider use add upstream rate and request-size limits, recovery snapshots, monitoring and load tests. Search uses a substring scan and pagination may shift during edits. No concurrency capacity or security certification is claimed.
+CoDraft is designed for small, invited teams. Auth throttling, limited membership, bounded lists and payload validation reduce accidental abuse. There is no custom per-user write throttle, request gateway or document-count quota. SQL size checks run after parsing. Search uses a substring scan and pagination may shift during edits.
 
-Live merging, cursors, comments, history and binary document conversion would add synchronization or parsing complexity beyond the asynchronous review flow.
+Collaboration is asynchronous. Reopen a document to see another editor's saved changes. Live merging, cursors, comments and version history are outside the current scope.

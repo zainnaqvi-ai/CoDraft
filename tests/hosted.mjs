@@ -1,4 +1,4 @@
-// Opt-in smoke test for an assessment project. Uses only ordinary reviewer accounts.
+// Opt-in smoke test for a hosted project using two ordinary test accounts.
 import assert from 'node:assert/strict'
 import { createClient } from '@supabase/supabase-js'
 

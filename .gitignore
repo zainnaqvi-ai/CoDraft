@@ -14,3 +14,5 @@ coverage/
 .DS_Store
 Thumbs.db
 *.zip
+REVIEWER_ACCESS.txt
+WALKTHROUGH_URL.txt
