@@ -27,6 +27,10 @@ try {
   assert.notEqual(owner.user.id, editor.user.id)
   const a = owner.db,
     b = editor.db
+  // The primary key cannot be null. Check DELETE grants before creating the fixture.
+  const preflight = await a.from('documents').delete().is('id', null).select('id')
+  if (preflight.error?.code === '42501') throw Error('Apply 002_owner_delete.sql before this test.')
+  assert.deepEqual(data(preflight), [])
   const content = {
     type: 'doc',
     content: [
@@ -62,6 +66,9 @@ try {
     '42501',
   )
   assert.equal((await b.rpc('revoke_editor', { doc: id, editor: editor.user.id })).error?.code, '42501')
+  const remove = async (db) => data(await db.from('documents').delete().eq('id', id).select('id'))
+  assert.deepEqual(await remove(b), [], 'Collaborator deleted the shared document')
+  assert.equal((await read(a)).id, id)
   content.content[1].content[0].text = 'Edited by B'
   const saved = data(
     await b
@@ -83,8 +90,19 @@ try {
   data(await a.rpc('revoke_editor', { doc: id, editor: editor.user.id }))
   shared = false
   assert.equal(await read(b), null, 'B still has access')
-  console.log('PASS — private read/write, grant, formatting, edit, metadata, stale revision and revoke')
-  console.log('One private test document remains in account A.')
+  data(await a.rpc('share_document', { doc: id, recipient: editor.user.email }))
+  shared = true
+  const memberships = async () =>
+    data(await b.from('document_editors').select('document_id').eq('document_id', id))
+  assert.deepEqual(await memberships(), [{ document_id: id }])
+  assert.deepEqual(await remove(a), [{ id }])
+  shared = false
+  assert.equal(await read(a), null)
+  assert.equal(await read(b), null)
+  assert.deepEqual(await memberships(), [])
+  console.log(
+    'PASS — private access, sharing, edits, metadata, revisions, revoke, owner-only deletion and cascade',
+  )
 } finally {
   if (shared) data(await owner.db.rpc('revoke_editor', { doc: id, editor: editor.user.id }))
   await owner.db.auth.signOut({ scope: 'local' })

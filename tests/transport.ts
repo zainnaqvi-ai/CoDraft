@@ -4,7 +4,7 @@ import { database, run, a, b } from './database'
 // Playwright-only transport. Auth tokens and HTTP are simulated. All data operations
 // run against the real migration as authenticated users in the same PGlite instance.
 export async function transport(page: Page, db: Awaited<ReturnType<typeof database>>) {
-  const control = { fail: false, delay: 0, writes: 0 }
+  const control = { fail: false, delay: 0, writes: 0, deletes: 0 }
   await page.route('https://codraft-test.supabase.co/**', async (route) => {
     const req = route.request()
     const { pathname, searchParams: q } = new URL(req.url())
@@ -46,6 +46,16 @@ export async function transport(page: Page, db: Awaited<ReturnType<typeof databa
         ])
         return reply(row, 201)
       }
+      if (req.method() === 'DELETE') {
+        control.deletes++
+        if (control.fail) return reply({ message: 'Simulated failure', code: 'TEST' }, 400)
+        return reply(
+          await query('delete from documents where id=$1 and revision=$2 returning id', [
+            id,
+            q.get('revision')?.slice(3),
+          ]),
+        )
+      }
       if (req.method() === 'PATCH') {
         control.writes++
         if (control.fail) return reply({ message: 'Simulated failure', code: 'TEST' }, 400)
@@ -66,7 +76,7 @@ export async function transport(page: Page, db: Awaited<ReturnType<typeof databa
           : '$1::uuid is not null'
       return reply(
         await query(
-          'select id,owner_id,title,updated_at from documents where ' +
+          'select id,owner_id,title,updated_at,revision from documents where ' +
             filter +
             ' and title ilike $2 order by updated_at desc,id limit $3 offset $4',
           [

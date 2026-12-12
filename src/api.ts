@@ -19,8 +19,14 @@ export const client = configured
     })
   : null
 
-export type Summary = { id: string; owner_id: string; title: string; updated_at: string }
-export type DocumentRow = Summary & Draft & { revision: number }
+export type Summary = {
+  id: string
+  owner_id: string
+  title: string
+  updated_at: string
+  revision: number
+}
+export type DocumentRow = Summary & Draft
 export type Member = { editor_id: string; email: string }
 export type View = 'All documents' | 'My documents' | 'Shared with me'
 export const pageSize = 20
@@ -46,7 +52,7 @@ export function message(error: unknown) {
 export async function list(user: string, view: View, page: number, search: string) {
   let query = client!
     .from('documents')
-    .select('id,owner_id,title,updated_at')
+    .select('id,owner_id,title,updated_at,revision')
     .order('updated_at', { ascending: false })
     .order('id')
   if (view === 'My documents') query = query.eq('owner_id', user)
@@ -55,6 +61,23 @@ export async function list(user: string, view: View, page: number, search: strin
   const { data, error } = await query.range(page * pageSize, (page + 1) * pageSize)
   if (error) throw error
   return data as Summary[]
+}
+
+export async function deleteDocument({ id, revision }: Summary) {
+  const { data, error } = await client!
+    .from('documents')
+    .delete()
+    .eq('id', id)
+    .eq('revision', revision)
+    .select('id')
+    .maybeSingle()
+  if (error?.code === '42501')
+    throw Error('Deletion is unavailable. Check owner permissions and migration 002.')
+  if (error) throw error
+  if (!data)
+    throw Error(
+      'The document changed or is no longer available. Close this dialog and refresh the list.',
+    )
 }
 
 export async function openDocument(id: string) {

@@ -10,17 +10,25 @@ Netlify serves a static React and TypeScript app. Supabase Auth exchanges a revi
 
 ## Persistence and permissions
 
-[One transaction](supabase/migrations/001_codraft.sql) creates `documents` and `document_editors`. The former stores a UUID, Auth owner, title, JSONB, revision and timestamps. The latter uses a composite document/editor key. Foreign keys cascade on removal. Indexes support recency, owner and reverse membership lookups.
+[Migration 001](supabase/migrations/001_codraft.sql) creates `documents` and `document_editors`. The former stores a UUID, Auth owner, title, JSONB, revision and timestamps. The latter uses a composite document/editor key. Foreign keys cascade on removal. Indexes support recency, owner and reverse membership lookups.
 
 | Operation | Owner | Shared editor | Other account |
 | --- | --- | --- | --- |
 | Read, rename, edit | Yes | Yes | No |
+| Export accessible content | Yes | Yes | No |
+| Permanently delete | Yes | No | No |
 | Grant, list or revoke collaborators | Yes | No | No |
 | Supply or update ownership, revision or timestamps | No | No | No |
 
 Unauthenticated roles have no table access. Authenticated clients can select allowed rows and insert or update only title and content. The owner defaults to `auth.uid()`. The insert policy checks that identity. Document policies use ownership or a membership visible under a separate, nonrecursive self-only membership policy. The client cannot write membership rows directly. See [Supabase RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security).
 
 Three security-definer RPCs qualify object names, pin an empty search path and check the caller against the document owner. Mutations lock the document row. Sharing matches one confirmed account by exact case-insensitive email, excludes self and caps editors at 20. Only the owner gets the emails of current editors. There is no profile directory. An owner can infer whether an exact address is eligible by attempting to share. Keep registration disabled and use isolated accounts.
+
+## Deletion and export
+
+[Migration 002](supabase/migrations/002_owner_delete.sql) grants DELETE on documents to authenticated users with a dedicated RLS policy requiring ownership. Shared editing confers no delete rights. PostgreSQL cascades deletion to memberships. The workspace asks for confirmation and sends the selected ID and listed revision. Only a returned deleted ID counts as success. Confirmation and the revision guard are client safeguards. Ownership is enforced independently by PostgreSQL.
+
+Export runs entirely in the browser on the open draft. The Markdown serializer escapes user text and emits fixed formatting tags for underline, ambiguous emphasis and heading line breaks. The PDF path prints the existing TipTap DOM with a wrapping text title and print-only layout rules. Both use a sanitized filename suggestion. No untrusted HTML is injected. Revocation or deletion cannot retract previously loaded text or downloaded files.
 
 ## Saving and conflicts
 

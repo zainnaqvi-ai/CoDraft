@@ -8,9 +8,12 @@ import {
   ChevronDown,
   CloudAlert,
   CloudUpload,
+  Download,
+  FileText,
   Italic,
   List,
   ListOrdered,
+  Printer,
   Redo2,
   Underline,
   Undo2,
@@ -20,7 +23,8 @@ import {
 import { createDocument, message, type DocumentRow } from './api'
 import { extensions, untitled } from './content'
 import { useSave } from './useSave'
-import { Dialog, Spinner } from './ui'
+import { ActionMenu, Dialog, Spinner } from './ui'
+import { downloadMarkdown, printDocument } from './export'
 import Share from './Share'
 
 function Toolbar({ editor }: { editor: Tiptap }) {
@@ -104,6 +108,7 @@ export default function Editor({ row, user, fresh, back, openCopy }: Props) {
   const [busy, setBusy] = useState(false)
   const [copyError, setCopyError] = useState('')
   const title = useRef<HTMLInputElement>(null)
+  const [printTitle, setPrintTitle] = useState(row.title)
   const current = useRef<Tiptap | null>(null)
   const snapshot = useCallback(
     () => ({ title: title.current!.value, content: current.current!.getJSON() }),
@@ -193,6 +198,26 @@ export default function Editor({ row, user, fresh, back, openCopy }: Props) {
             )}
             <span role="status">{save.status}</span>
           </button>
+          <ActionMenu
+            label="Export"
+            disabled={busy}
+            trigger={
+              <>
+                <Download />
+                <span>Export</span>
+                <ChevronDown />
+              </>
+            }
+          >
+            <button onClick={() => downloadMarkdown(snapshot())}>
+              <FileText />
+              Markdown (.md)
+            </button>
+            <button onClick={() => printDocument(printTitle)}>
+              <Printer />
+              Print / Save as PDF
+            </button>
+          </ActionMenu>
           {owner ? (
             <button className="primary" disabled={busy} onClick={() => setSharing(true)}>
               <UsersRound />
@@ -235,6 +260,7 @@ export default function Editor({ row, user, fresh, back, openCopy }: Props) {
           if (e.target === e.currentTarget) editor.commands.focus('end')
         }}
       >
+        <h1 className="print-title">{printTitle}</h1>
         <input
           className="title"
           ref={title}
@@ -246,7 +272,10 @@ export default function Editor({ row, user, fresh, back, openCopy }: Props) {
           onFocus={(e) => {
             if (e.target.value === untitled) e.target.select()
           }}
-          onChange={save.markChanged}
+          onChange={(e) => {
+            setPrintTitle(e.target.value.trim() || untitled)
+            save.markChanged()
+          }}
           onBlur={(e) => {
             e.target.value = e.target.value.trim() || untitled
           }}

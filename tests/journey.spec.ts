@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
-import { database } from './database'
+import { a, database, run } from './database'
 import { transport } from './transport'
 import { createServer, type ViteDevServer } from 'vite'
+import { readFile } from 'node:fs/promises'
 
 let server: ViteDevServer
 let url: string
@@ -95,6 +96,26 @@ test('two accounts create, format, import, share, edit, conflict and revoke', as
   }
   await fit(page)
   await shot(page, 'editor')
+  await button(page, 'Export').click()
+  await shot(page, 'export')
+  const before = await page.title()
+  await page.evaluate(() => {
+    window.print = () => {
+      document.body.dataset.printed = document.title
+    }
+  })
+  await button(page, 'Print / Save as PDF').click()
+  expect(await page.locator('body').getAttribute('data-printed')).toBe('Studio notes')
+  expect(await page.title()).toBe(before)
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('.print-title')).toHaveText('Studio notes')
+  await expect(page.locator('.print-title')).toBeVisible()
+  await expect(page.locator('.sticky')).toBeHidden()
+  await expect(page.locator('.word-count')).toBeHidden()
+  await expect(title(page)).toBeHidden()
+  await expect(body(page).locator('strong')).toBeVisible()
+  await page.pdf({ path: test.info().outputPath('export.pdf'), format: 'A4' })
+  await page.emulateMedia({ media: 'screen' })
   await button(page, 'Share').click()
   await page.getByLabel('Editor email').fill('sam@example.test')
   await button(page, 'Add').click()
@@ -136,11 +157,30 @@ test('two accounts create, format, import, share, edit, conflict and revoke', as
   await expect(sam.getByText('Studio notes')).toBeVisible()
   await fit(sam)
   await shot(sam, 'mobile-list')
+  await expect(button(sam, 'Actions for Studio notes')).toHaveCount(0)
   await sam.getByText('Studio notes').click()
   await expect(title(sam)).toHaveValue('Studio notes')
   await expect(button(sam, 'Share')).toHaveCount(0)
   await fit(sam)
   await shot(sam, 'mobile-editor')
+  await button(sam, 'Export').click()
+  await fit(sam)
+  await shot(sam, 'mobile-export')
+  const downloading = sam.waitForEvent('download')
+  await button(sam, 'Markdown (.md)').click()
+  const file = await downloading
+  expect(file.suggestedFilename()).toBe('Studio notes.md')
+  const source = await readFile(await file.path(), 'utf8')
+  for (const part of [
+    '# Studio notes',
+    '## Team workshop',
+    '**Friday,**',
+    '*10 am*',
+    '<u>in the library</u>',
+    '- Bring one idea',
+    '1. Review sketches',
+  ])
+    expect(source).toContain(part)
   for (const width of [320, 768, 1024]) {
     await sam.setViewportSize({ width, height: 760 })
     await fit(sam)
@@ -197,4 +237,50 @@ test('two accounts create, format, import, share, edit, conflict and revoke', as
   await expect(body(page)).toContainText('Review sketches together')
   expect(errors).toEqual([])
   await db.close()
+})
+
+test('deleting requires owner confirmation, handles errors and refreshes the workspace', async ({
+  page,
+}) => {
+  const db = await database()
+  try {
+    const control = await transport(page, db)
+    await page.goto(url)
+    await signIn(page, 'alex')
+    await button(page, 'New document').click()
+    await title(page).fill('Delete me')
+    await button(page, 'Back to documents').click()
+    const actions = button(page, 'Actions for Delete me')
+    await actions.click()
+    await shot(page, 'delete-menu')
+    await page.keyboard.press('Escape')
+    await expect(button(page, 'Delete')).toBeHidden()
+    await actions.click()
+    await button(page, 'Delete').click()
+    await button(page, 'Cancel').click()
+    expect(control.deletes).toBe(0)
+    await page.setViewportSize({ width: 320, height: 700 })
+    await actions.click()
+    await button(page, 'Delete').click()
+    await shot(page, 'delete-confirm')
+    await fit(page)
+    control.fail = true
+    await button(page, 'Delete permanently').click()
+    await expect(page.getByRole('alert')).toContainText('connection')
+    control.fail = false
+    await run(db, a, "update documents set title='Changed elsewhere' where title='Delete me'")
+    await button(page, 'Delete permanently').click()
+    await expect(page.getByRole('alert')).toContainText('document changed')
+    await button(page, 'Cancel').click()
+    await button(page, 'Refresh documents').click()
+    await button(page, 'Actions for Changed elsewhere').click()
+    await button(page, 'Delete').click()
+    await button(page, 'Delete permanently').click()
+    await expect(page.getByText('A blank page awaits')).toBeVisible()
+    expect(control.deletes).toBe(3)
+    await page.reload()
+    await expect(page.getByText('A blank page awaits')).toBeVisible()
+  } finally {
+    await db.close()
+  }
 })

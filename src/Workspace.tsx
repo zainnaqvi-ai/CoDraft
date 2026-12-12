@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ChevronRight,
+  Ellipsis,
   Files,
   FileText,
   FileUp,
@@ -11,6 +12,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Trash2,
   Upload,
   UsersRound,
   X,
@@ -18,6 +20,7 @@ import {
 import {
   client,
   createDocument,
+  deleteDocument,
   list,
   message,
   openDocument,
@@ -26,7 +29,7 @@ import {
   type Summary,
   type View,
 } from './api'
-import { Avatar, Brand, Dialog, Spinner } from './ui'
+import { ActionMenu, Avatar, Brand, Dialog, Spinner } from './ui'
 
 const navigation = { 'All documents': Files, 'My documents': FileText, 'Shared with me': UsersRound }
 const dateFormat = new Intl.DateTimeFormat(undefined, {
@@ -52,6 +55,7 @@ export default function Workspace({ user, view, setView, enter }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const [upload, setUpload] = useState(false)
+  const [deleting, setDeleting] = useState<Summary>()
   const picker = useRef<HTMLInputElement>(null)
   const email = user.email ?? ''
   useEffect(() => {
@@ -106,6 +110,12 @@ export default function Workspace({ user, view, setView, enter }: Props) {
       setView('My documents')
       enter(row)
     })
+  }
+  function cancelDelete() {
+    if (!busy) {
+      setDeleting(undefined)
+      setError('')
+    }
   }
   const actions = (
     <div className="actions">
@@ -201,7 +211,7 @@ export default function Workspace({ user, view, setView, enter }: Props) {
             <RefreshCw />
           </button>
         </header>
-        {(loadError || (error && !upload)) && (
+        {(loadError || (error && !upload && !deleting)) && (
           <div className="banner" role="alert">
             {loadError || error}
             {loadError ? (
@@ -254,33 +264,52 @@ export default function Workspace({ user, view, setView, enter }: Props) {
               const mine = row.owner_id === user.id
               const date = new Date(row.updated_at)
               return (
-                <button
-                  className="doc-row"
-                  key={row.id}
-                  disabled={!!busy}
-                  onClick={() => perform(row.id, async () => enter(await openDocument(row.id)))}
-                >
-                  <span className="doc-name">
-                    <span className={mine ? 'tile' : 'tile shared'}>
-                      <FileText />
+                <div className="document-item" key={row.id}>
+                  <button
+                    className="doc-row"
+                    disabled={!!busy}
+                    onClick={() => perform(row.id, async () => enter(await openDocument(row.id)))}
+                  >
+                    <span className="doc-name">
+                      <span className={mine ? 'tile' : 'tile shared'}>
+                        <FileText />
+                      </span>
+                      <strong title={row.title}>{row.title}</strong>
                     </span>
-                    <strong title={row.title}>{row.title}</strong>
-                  </span>
-                  <span className="access">
-                    {mine ? (
-                      'Owner'
-                    ) : (
-                      <>
-                        <UsersRound />
-                        Shared with me
-                      </>
-                    )}
-                  </span>
-                  <time dateTime={row.updated_at}>
-                    {dateFormat.format(date)} <span>{timeFormat.format(date)}</span>
-                  </time>
-                  {busy === row.id ? <Spinner /> : <ChevronRight />}
-                </button>
+                    <span className="access">
+                      {mine ? (
+                        'Owner'
+                      ) : (
+                        <>
+                          <UsersRound />
+                          Shared with me
+                        </>
+                      )}
+                    </span>
+                    <time dateTime={row.updated_at}>
+                      {dateFormat.format(date)} <span>{timeFormat.format(date)}</span>
+                    </time>
+                    {busy === row.id ? <Spinner /> : !mine && <ChevronRight />}
+                  </button>
+                  {mine && busy !== row.id && (
+                    <ActionMenu
+                      label={'Actions for ' + row.title}
+                      trigger={<Ellipsis />}
+                      disabled={!!busy}
+                    >
+                      <button
+                        className="danger"
+                        onClick={() => {
+                          setError('')
+                          setDeleting(row)
+                        }}
+                      >
+                        <Trash2 />
+                        Delete
+                      </button>
+                    </ActionMenu>
+                  )}
+                </div>
               )
             })}
             {(page > 0 || rows.length > pageSize) && (
@@ -307,6 +336,33 @@ export default function Workspace({ user, view, setView, enter }: Props) {
           </>
         )}
       </main>
+      {deleting && (
+        <Dialog title="Delete document?" close={cancelDelete}>
+          <p>
+            Permanently delete <strong className="delete-title">{deleting.title}</strong> for everyone
+            with access? This cannot be undone.
+          </p>
+          {error && <p role="alert">{error}</p>}
+          <footer>
+            <button className="outline" disabled={!!busy} onClick={cancelDelete}>
+              Cancel
+            </button>
+            <button
+              className="primary destructive"
+              disabled={!!busy}
+              onClick={() =>
+                perform('delete', async () => {
+                  await deleteDocument(deleting)
+                  setDeleting(undefined)
+                  setRefresh((v) => v + 1)
+                })
+              }
+            >
+              {busy ? <Spinner /> : <Trash2 />}Delete permanently
+            </button>
+          </footer>
+        </Dialog>
+      )}
       {upload && (
         <Dialog
           title="Import a document"

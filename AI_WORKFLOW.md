@@ -17,7 +17,13 @@ The first browser run hit a destroyed TipTap instance during initialization. Def
 
 The first build warned about an 848 KB entry chunk. Dynamic loading reduced it to about 461 KB before compression. Actual captures revealed gaps at the sides of the landscape and an awkward mobile crop. SVG sizing and mobile framing were adjusted.
 
-Seven Vitest tests and the local two-account Chrome journey passed. Tests cover permissions, invalid content, serialization, conflict and retry paths. The production build passed. npm audit reported zero known vulnerabilities at the time of the check. See [PROGRESS.md](PROGRESS.md) for the verification boundary. Real Supabase Auth, PostgREST, Netlify and independent human review remain outstanding.
+The initial seven Vitest tests and local two-account Chrome journey passed. The initial production build passed and npm audit reported zero known vulnerabilities at that check. The developer subsequently reported successful manual and hosted verification and a GitHub push.
+
+## Targeted follow-up
+
+The developer requested only owner deletion and Markdown/PDF export. Codex added a separate DELETE policy, reused the existing sharing cascade and checked the listed revision before deletion. It used a local Markdown serializer and browser print CSS to avoid sending content to a converter. The developer applied 002 to the existing Supabase project and authorized the revised hosted check.
+
+The first 320-pixel deletion test exposed a grid placement issue where the action menu replaced the row chevron. Explicit mobile grid columns fixed it. The final 11 Vitest checks, two Playwright journeys, hosted two-account test and production build passed. Codex inspected a Chrome-generated A4 PDF and checked the downloaded Markdown. The hosted test verified direct collaborator deletion affected zero rows and confirmed the owner deletion cascaded to sharing records. No updated frontend was pushed or deployed by Codex.
 
 ## Developer to complete after review
 

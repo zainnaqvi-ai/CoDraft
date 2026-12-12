@@ -29,9 +29,29 @@ it('keeps documents private, including direct ID access', async () => {
   await expect(run(db, b, 'insert into document_editors values ($1,$2)', [id, b])).rejects.toThrow()
   await expect(run(db, '', 'select * from list_editors($1)', [id])).rejects.toThrow(/permission denied/)
   await expect(run(db, b, 'select * from auth.users')).rejects.toThrow(/permission denied/)
-  await expect(run(db, b, 'delete from documents where id=$1', [id])).rejects.toThrow(
+  expect(await run(db, b, 'delete from documents where id=$1 returning id', [id])).toEqual([])
+  await expect(run(db, '', 'delete from documents where id=$1', [id])).rejects.toThrow(
     /permission denied/,
   )
+})
+
+it('denies direct collaborator deletes and cascades only the owner’s chosen document', async () => {
+  const [doc] = await run(
+    db,
+    a,
+    "insert into documents(title,content) values('Temporary',$1) returning id",
+    [blank],
+  )
+  await run(db, a, 'select share_document($1,$2)', [doc.id, 'sam@example.test'])
+  const membership = () =>
+    run(db, b, 'select document_id from document_editors where document_id=$1', [doc.id])
+  const remove = 'delete from documents where id=$1 returning id'
+  expect(await run(db, b, remove, [doc.id])).toEqual([])
+  expect(await run(db, b, 'select id from documents where id=$1', [doc.id])).toEqual([doc])
+  expect(await membership()).toEqual([{ document_id: doc.id }])
+  expect(await run(db, a, remove, [doc.id])).toEqual([doc])
+  expect(await membership()).toEqual([])
+  expect(await run(db, a, 'select id from documents where id=$1', [id])).toEqual([{ id }])
 })
 
 it('accepts combined formatting and rejects malformed mark order', async () => {

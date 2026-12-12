@@ -19,6 +19,7 @@ export async function database() {
     alter default privileges in schema public grant all on tables to anon, authenticated;
   `)
   await db.exec(readFileSync('supabase/migrations/001_codraft.sql', 'utf8'))
+  await db.exec(readFileSync('supabase/migrations/002_owner_delete.sql', 'utf8'))
   return db
 }
 

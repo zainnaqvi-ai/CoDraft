@@ -989,6 +989,165 @@ dialog::backdrop {
     min-height: 55vh;
   }
 }
+.document-item,
+.action-menu {
+  position: relative;
+}
+.document-item .action-menu {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.document-item .action-menu:has([aria-expanded='true']) {
+  z-index: 2;
+}
+.menu-trigger {
+  min-height: 36px;
+  min-width: 36px;
+  color: #465351;
+}
+.menu-trigger:hover,
+.menu-trigger[aria-expanded='true'],
+.menu-options button:hover {
+  background: #f0f1ec;
+}
+.topbar .menu-trigger {
+  padding: 0 10px;
+  gap: 7px;
+  font-size: 0.95rem;
+}
+.topbar .menu-trigger svg:last-child {
+  width: 14px;
+}
+.menu-options {
+  display: grid;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 5px);
+  z-index: 3;
+  min-width: 136px;
+  width: max-content;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  padding: 5px;
+  box-shadow: 0 6px 22px #20342d1c;
+  animation: enter 0.14s ease-out;
+}
+.menu-options button {
+  width: 100%;
+  justify-content: flex-start;
+  font-size: 0.94rem;
+  padding: 10px 12px;
+}
+.menu-options svg {
+  width: 17px;
+}
+.danger {
+  color: #aa3024;
+}
+.delete-title {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.primary.destructive {
+  background: #ac3525;
+}
+.primary.destructive:not(:disabled):hover {
+  background: #8b2017;
+}
+.print-title {
+  display: none;
+}
+@media (max-width: 600px) {
+  .document-item .action-menu {
+    right: 0;
+  }
+  .document-item .doc-row {
+    grid-template-columns: auto minmax(0, 1fr) 36px;
+  }
+  .document-item .access {
+    grid-column: 1;
+  }
+  .document-item time {
+    grid-column: 2;
+  }
+  .topbar .menu-trigger {
+    padding: 0 6px;
+  }
+  .topbar .menu-trigger span,
+  .topbar .menu-trigger svg:last-child {
+    display: none;
+  }
+  .dialog-body footer:has(.destructive) {
+    flex-wrap: wrap;
+  }
+  .dialog-body footer:has(.destructive) button {
+    flex: auto;
+  }
+}
+@media (max-width: 365px) {
+  .topbar .back img,
+  .topbar .save svg {
+    display: none;
+  }
+}
+@page {
+  margin: 20mm;
+}
+@media print {
+  :root,
+  body,
+  .editor,
+  .paper {
+    background: white;
+    color: #151e1c;
+    min-height: 0;
+  }
+  .editor .sticky,
+  .offline,
+  .word-count,
+  .editor .title,
+  .editor .hint,
+  .editor dialog {
+    display: none !important;
+  }
+  .editor,
+  .paper {
+    padding: 0;
+    margin: 0;
+    border: 0;
+    box-shadow: none;
+    max-width: none;
+    animation: none;
+  }
+  .print-title {
+    display: block;
+    font-size: 26pt;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+    margin: 0 0 16pt;
+  }
+  .tiptap {
+    min-height: 0;
+    font-size: 12pt;
+    line-height: 1.55;
+    orphans: 3;
+    widows: 3;
+  }
+  .print-title,
+  .tiptap :is(h1, h2, h3) {
+    break-after: avoid;
+    break-inside: avoid;
+  }
+  .tiptap li {
+    break-inside: avoid;
+  }
+  .tiptap :is(ul, ol) {
+    padding-left: 1.8em;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

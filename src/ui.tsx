@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LoaderCircle, X } from 'lucide-react'
 
 export function Brand() {
@@ -11,6 +11,68 @@ export function Brand() {
 }
 export function Spinner() {
   return <LoaderCircle aria-hidden className="spin" />
+}
+
+export function ActionMenu({
+  label,
+  trigger,
+  disabled,
+  children,
+}: {
+  label: string
+  trigger: ReactNode
+  disabled: boolean
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!open) return
+    function outside(event: PointerEvent) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
+  return (
+    <div
+      className="action-menu"
+      ref={root}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) {
+          setOpen(false)
+          button.current?.focus()
+        }
+      }}
+    >
+      <button
+        ref={button}
+        className="menu-trigger"
+        aria-label={label}
+        title={label}
+        disabled={disabled}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {trigger}
+      </button>
+      {open && (
+        <div
+          className="menu-options"
+          onClick={() => {
+            setOpen(false)
+            button.current?.focus()
+          }}
+        >
+          {children}
+        </div>
+      )}
+    </div>
+  )
 }
 
 export function Dialog({
